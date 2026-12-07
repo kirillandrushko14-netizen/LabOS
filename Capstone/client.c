@@ -1,4 +1,3 @@
-// Клиент: ждёт одновременно ввод с клавиатуры и сообщения сервера.  Запуск: client <ip> <port> [ник]
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,10 +31,10 @@ int main(int argc, char *argv[])
 
     struct pollfd fds[2] = { { STDIN_FILENO, POLLIN, 0 }, { fd, POLLIN, 0 } };
     while (poll(fds, 2, -1) >= 0) {
-        int from = fds[1].revents ? fd : STDIN_FILENO;     // сервер приоритетнее
+        int from = fds[1].revents ? fd : STDIN_FILENO;   
         int to   = from == fd ? STDOUT_FILENO : fd;
         int n = read(from, buf, sizeof buf);
-        if (n <= 0) break;                                 // сервер закрыл соединение или Ctrl+D
+        if (n <= 0) break;                                 
         write(to, buf, n);
     }
     close(fd);
