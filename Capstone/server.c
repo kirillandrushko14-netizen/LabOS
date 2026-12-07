@@ -1,5 +1,3 @@
-// Быки и коровы (числа), TCP IPv4. Один процесс, epoll.
-// Команды: NICK <имя> | LIST | CREATE <игра> <N> | JOIN <игра> | FIND | GUESS <число> | LEAVE | QUIT
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,11 +15,11 @@
 #define MAX_FDS     1024
 #define MAX_GAMES   64
 #define MAX_PLAYERS 8
-#define LEN         4            // длина числа, цифры не повторяются
+#define LEN         4        
 
 typedef struct Game Game;
 typedef struct {
-    int fd;                      // 0 = слот свободен
+    int fd;                   
     char nick[32], buf[512];
     int len, tries;
     Game *game;
@@ -38,9 +36,8 @@ static Game games[MAX_GAMES];
 static int epfd;
 static volatile sig_atomic_t running = 1;
 
-/* ---------- вывод ---------- */
 
-// Сообщение в stderr напрямую через write()
+
 static void elog(const char *fmt, ...)
 {
     char msg[256];
@@ -52,7 +49,7 @@ static void send_line(Client *c, const char *msg)
 {
     char line[1100];
     int n = snprintf(line, sizeof line, "%s\n", msg);
-    send(c->fd, line, n, MSG_NOSIGNAL);   // сообщения короткие; обрыв обнаружится при read()
+    send(c->fd, line, n, MSG_NOSIGNAL);  
 }
 
 static void tell(Client *c, const char *fmt, ...)
@@ -70,8 +67,6 @@ static void tell_all(Game *g, Client *except, const char *fmt, ...)
         if (g->players[i] != except) send_line(g->players[i], msg);
 }
 
-/* ---------- игры ---------- */
-
 static Game *find_game(const char *name)
 {
     for (int i = 0; i < MAX_GAMES; i++)
@@ -88,7 +83,7 @@ static void join_game(Client *c, Game *g)
     tell_all(g, c, "INFO %s присоединился (%d/%d)", c->nick, g->count, g->max);
     if (g->count < g->max) return;
 
-    g->started = 1;                          // все в сборе: загадываем число (тасуем цифры)
+    g->started = 1;                    
     char d[] = "0123456789";
     for (int i = 0; i < LEN; i++) {
         int j = i + rand() % (10 - i);
@@ -105,7 +100,7 @@ static void leave_game(Client *c, const char *why)
     for (int i = 0; i < g->count; i++)
         if (g->players[i] == c) { g->players[i] = g->players[--g->count]; break; }
     c->game = NULL;
-    if (g->count == 0) g->used = 0;          // пустая игра удаляется
+    if (g->count == 0) g->used = 0;       
     else tell_all(g, NULL, "INFO %s вышел (%s). Игра продолжается, игроков: %d", c->nick, why, g->count);
 }
 
@@ -136,7 +131,6 @@ static void guess(Client *c, const char *s)
     tell_all(g, c, "INFO %s пробует %s: быки=%d коровы=%d", c->nick, s, bulls, cows);
 }
 
-/* ---------- команды ---------- */
 
 static void handle(Client *c, char *line)
 {
@@ -179,20 +173,19 @@ static void handle(Client *c, char *line)
         join_game(c, g);
     } else if (!strcmp(cmd, "GUESS")) {
         guess(c, a);
-    } else if (isdigit((unsigned char)cmd[0])) {       // просто число = попытка
+    } else if (isdigit((unsigned char)cmd[0])) { 
         guess(c, cmd);
     } else if (!strcmp(cmd, "LEAVE")) {
         if (idle) { tell(c, "ERR Вы не в игре"); return; }
         leave_game(c, "ушёл");
         tell(c, "OK");
     } else if (!strcmp(cmd, "QUIT")) {
-        shutdown(c->fd, SHUT_RDWR);                    // дальше read() вернёт 0 и клиент будет удалён
+        shutdown(c->fd, SHUT_RDWR);              
     } else {
         tell(c, "INFO Команды: NICK, LIST, CREATE <игра> <N>, JOIN <игра>, FIND, GUESS <число>, LEAVE, QUIT");
     }
 }
 
-/* ---------- сеть ---------- */
 
 static void drop(Client *c)
 {
@@ -208,7 +201,6 @@ static void on_read(Client *c)
     if (n <= 0) { drop(c); return; }
     c->len += n;
 
-    // TCP — поток байт: разбираем все целые строки, неполный хвост оставляем в буфере
     char *start = c->buf, *end = c->buf + c->len, *nl;
     while ((nl = memchr(start, '\n', end - start))) {
         *nl = '\0';
@@ -217,7 +209,7 @@ static void on_read(Client *c)
     }
     c->len = end - start;
     memmove(c->buf, start, c->len);
-    if (c->len == sizeof c->buf) drop(c);              // строка слишком длинная
+    if (c->len == sizeof c->buf) drop(c);    
 }
 
 static void stop(int sig) { (void)sig; running = 0; }
@@ -245,7 +237,7 @@ int main(int argc, char *argv[])
     epoll_ctl(epfd, EPOLL_CTL_ADD, server_fd, &ev);
 
     while (running) {
-        if (epoll_wait(epfd, &ev, 1, -1) < 1) continue;   // EINTR при Ctrl+C
+        if (epoll_wait(epfd, &ev, 1, -1) < 1) continue; 
         if (ev.data.fd != server_fd) { on_read(&clients[ev.data.fd]); continue; }
 
         int fd = accept(server_fd, NULL, NULL);
